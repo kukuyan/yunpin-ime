@@ -1,17 +1,17 @@
 {
   "format": 1,
-  "observed_at": "2026-08-06",
+  "observed_at": "2026-12-07",
   "upstreams": [
     {
       "name": "rime-ice",
       "url": "https://github.com/iDvel/rime-ice.git",
-      "commit": "569ff3bc65dd4aec0a26b33c49c8bbdfa8b5fd57",
+      "commit": "fbcc4a40e88062ec5924df7b302dc4c0e9f45359",
       "license": "GPL-3.0"
     },
     {
       "name": "rime-essay",
       "url": "https://github.com/rime/rime-essay.git",
-      "commit": "e9b1a374a6ea015fca5bdd04318924b4483ac35a",
+      "commit": "d95eeae056df429ecf993038c325a216f0b28c5b",
       "license": "LGPL-3.0"
     },
     {
@@ -23,7 +23,7 @@
     {
       "name": "phrase-pinyin-data",
       "url": "https://github.com/mozillazg/phrase-pinyin-data.git",
-      "commit": "cee0ed6e6e4898580cafd2bd5e3723e20b214aa0",
+      "commit": "99b9fa87503f6598c94dd7c083c170b71675410b",
       "license": "MIT"
     },
     {
