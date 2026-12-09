@@ -14,6 +14,10 @@ Both times use the Mac's system timezone. The exporter should publish its full
 file atomically before 13:00. Use the same existing sync profile on receivers.
 R0W receives changes through its normal YunPin sync. On iPhone, the app
 publishes the private snapshot to the keyboard after its usual sync.
+While the source Mac still runs an older keyboard, the optional
+`--publisher-only` argument starts the same daily encrypted transport without
+publishing a local input snapshot. Reinstall the job without that argument
+when the updated Mac engine is active.
 
 The importer changes one source only. A missing or malformed export leaves the
 prior state intact. A valid header-only export denotes an empty contact list.
