@@ -382,15 +382,16 @@ int main() {
       "phrase\tpinyin\tsource\tuse_count\tpinned\n"
       "synthetic-contact\tlv jia bing\tcontacts_v1\t1\tfalse\n"
       "synthetic-existing\tlv jia bing\tmanual\t1\tfalse\n"
+      "synthetic-existing-backup\tlv jia bing\tmanual\t1\tfalse\n"
       "synthetic-other-contact\tbo bo\tcontacts_v1\t1\tfalse\n");
   auto parsed = yunpin::ParsePrivateSnapshot(input);
-  assert(parsed.accepted_rows == 3);
+  assert(parsed.accepted_rows == 4);
   yunpin::SnapshotStore contacts;
   contacts.Replace(std::move(parsed.entries));
   const auto matches = contacts.Query("lvjiabing", 2);
   assert(matches.size() == 2 && matches[0].text == "synthetic-existing");
   assert(matches[1].origin == yunpin::PhraseOrigin::kContact);
-  assert(contacts.Query("lvjiab", 2).size() == 1);
+  assert(contacts.Query("lvjiab", 2).size() == 2);
   assert(contacts.Query("bo", 2).empty());
   assert(contacts.Query("bb", 2).empty());
   assert(contacts.Query("bobo", 2).size() == 1);

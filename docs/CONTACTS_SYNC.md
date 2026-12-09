@@ -24,7 +24,8 @@ Contact records have their own opaque IDs and consume a separate desktop
 snapshot budget. When an ordinary private entry has the same text and reading,
 it supplies the visible candidate. Contacts use exact full spellings and
 weight one with no pin or recency boost. On the desktop, an existing first
-choice for the same complete spelling retains its place.
+choice for the same complete spelling retains its place. An exact contact
+can use the second private slot when it holds an unpinned homophone.
 
 Older clients can advance their regular sync cursor because the records use
 the existing phrase envelope. A reserved reading prefix and source marker

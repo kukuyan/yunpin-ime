@@ -781,6 +781,22 @@ std::vector<Candidate> PhraseIndex::Query(std::string_view input,
   std::vector<bool> selected(ranked.size(), false);
   std::size_t personal_count = 0;
 
+  // An exact contact is useful even when two private homophones already fill
+  // the quota. Leave the first choice and explicit pins ahead of the contact.
+  if (first_page_target >= 2 && ranked.size() > 2 &&
+      ranked[0].is_personal() && ranked[0].origin != PhraseOrigin::kContact &&
+      ranked[1].is_personal() && ranked[1].origin != PhraseOrigin::kContact &&
+      !ranked[1].pinned) {
+    const auto contact = std::find_if(ranked.begin() + 2, ranked.end(),
+                                       [](const Candidate& candidate) {
+      return candidate.origin == PhraseOrigin::kContact &&
+             candidate.match == MatchKind::kExactFull;
+    });
+    if (contact != ranked.end()) {
+      std::rotate(ranked.begin() + 1, contact, contact + 1);
+    }
+  }
+
   for (std::size_t i = 0;
        i < ranked.size() && result.size() < first_page_target; ++i) {
     if (ranked[i].is_personal() && personal_count >= 2) {
