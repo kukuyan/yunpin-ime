@@ -26,6 +26,7 @@ enum class PhraseOrigin : std::uint8_t {
   kHistory,
   kImported,
   kPersonal,
+  kContact,
 };
 
 enum class MatchKind : std::uint8_t {

@@ -153,6 +153,9 @@ func parseBaselineBytes(contents []byte) ([]snapshotRow, error) {
 		if len(fields) != baselineFields || !validNativePhrase(fields[0]) || !validBaselinePinyin(fields[1]) || !validSnapshotSource(fields[2]) {
 			return nil, errors.New("baseline snapshot contains an invalid row")
 		}
+		if fields[2] == localstore.ContactSource {
+			continue
+		}
 		count, countErr := strconv.ParseUint(fields[3], 10, 64)
 		pinned, pinnedOK := parsePinned(fields[4])
 		if countErr != nil || count == 0 || !pinnedOK {
@@ -226,8 +229,17 @@ func ensureBaseline(baselinePath, existingSnapshotPath string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("read existing private snapshot before baseline migration: %w", err)
 	}
-	if _, err := parseBaselineBytes(contents); err != nil {
+	rows, err := parseBaselineBytes(contents)
+	if err != nil {
 		return false, fmt.Errorf("validate existing private snapshot before baseline migration: %w", err)
+	}
+	// A generated snapshot may be the only file left after a local repair.
+	// Never make its removable contact layer part of the static baseline.
+	if bytes.Contains(contents, []byte("\t"+localstore.ContactSource+"\t")) {
+		contents, err = encodeSnapshot(rows)
+		if err != nil {
+			return false, err
+		}
 	}
 	return writeAtomicPrivateFile(baselinePath, contents)
 }
@@ -235,12 +247,22 @@ func ensureBaseline(baselinePath, existingSnapshotPath string) (bool, error) {
 func mergeSnapshotRows(baseline []snapshotRow, learned []localstore.Phrase) ([]snapshotRow, int, int) {
 	rows := append([]snapshotRow(nil), baseline...)
 	baselinePhrases := make(map[string]struct{}, len(rows))
+	seen := make(map[string]struct{}, len(rows))
 	for _, row := range rows {
 		baselinePhrases[protocol.CanonicalPhrase(row.Phrase)] = struct{}{}
+		seen[snapshotKey(row)] = struct{}{}
 	}
 	learnedOnly := make(map[string]snapshotRow)
+	var contacts []snapshotRow
 	excluded := 0
 	for _, phrase := range learned {
+		if contact, active := localstore.ActiveContact(phrase); active {
+			if nativeSnapshotCompatible(contact.Text, contact.Pinyin, 0) {
+				contacts = append(contacts, snapshotRow{Phrase: contact.Text, Pinyin: contact.Pinyin,
+					Source: localstore.ContactSource, UseCount: 1})
+			}
+			continue
+		}
 		pinyin := protocol.CanonicalPinyin(phrase.Pinyin)
 		if phrase.Deleted || phrase.UseCount == 0 || !validNativePhrase(phrase.Text) || !validNativePinyin(pinyin) {
 			continue
@@ -287,6 +309,21 @@ func mergeSnapshotRows(baseline []snapshotRow, learned []localstore.Phrase) ([]s
 		additions = additions[:capacity]
 	}
 	rows = append(rows, additions...)
+	// Preserve the ranking and capacity of the existing vocabulary. Render
+	// an independent contact reading only if that exact key is not present.
+	for _, row := range additions {
+		seen[snapshotKey(row)] = struct{}{}
+	}
+	sort.Slice(contacts, func(left, right int) bool {
+		return snapshotKey(contacts[left]) < snapshotKey(contacts[right])
+	})
+	for _, row := range contacts {
+		key := snapshotKey(row)
+		if _, exists := seen[key]; !exists {
+			rows = append(rows, row)
+			seen[key] = struct{}{}
+		}
+	}
 	return rows, len(additions), excluded
 }
 
@@ -314,7 +351,9 @@ func encodeSnapshot(rows []snapshotRow) ([]byte, error) {
 
 func applyCorrectionScores(rows []snapshotRow, scores map[string]int32) {
 	for index := range rows {
-		rows[index].CorrectionScore = scores[snapshotKey(rows[index])]
+		if rows[index].Source != localstore.ContactSource {
+			rows[index].CorrectionScore = scores[snapshotKey(rows[index])]
+		}
 	}
 }
 

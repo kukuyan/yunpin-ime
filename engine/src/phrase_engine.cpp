@@ -92,10 +92,13 @@ bool EndsWith(std::string_view value, std::string_view suffix) noexcept {
 bool IsPersonalOrigin(PhraseOrigin origin) noexcept {
   return origin == PhraseOrigin::kPersonal ||
          origin == PhraseOrigin::kHistory ||
-         origin == PhraseOrigin::kImported;
+         origin == PhraseOrigin::kImported || origin == PhraseOrigin::kContact;
 }
 
 int OriginTier(const Candidate& candidate) noexcept {
+  if (candidate.origin == PhraseOrigin::kContact) {
+    return -1;
+  }
   if (candidate.pinned && candidate.is_personal()) {
     return 3;
   }

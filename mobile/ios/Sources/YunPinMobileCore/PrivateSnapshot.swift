@@ -63,7 +63,7 @@ public enum PrivateSnapshotValidator {
             guard fields.count == 5,
                   validPhrase(String(fields[0])),
                   validPinyin(String(fields[1])),
-                  validLearningSource(String(fields[2])),
+                  validSnapshotSource(String(fields[2])),
                   UInt64(fields[3]).map({ $0 > 0 }) == true,
                   fields[4] == "true" || fields[4] == "false" else {
                 throw PrivateSnapshotError.invalidRow
@@ -95,8 +95,8 @@ public enum PrivateSnapshotValidator {
         }
     }
 
-    private static func validLearningSource(_ value: String) -> Bool {
-        if value == "synced_learning" { return true }
+    private static func validSnapshotSource(_ value: String) -> Bool {
+        if value == "synced_learning" || value == "contacts_v1" { return true }
         let prefix = "synced_learning@"
         guard value.hasPrefix(prefix) else {
             return false

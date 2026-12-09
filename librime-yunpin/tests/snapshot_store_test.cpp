@@ -244,19 +244,24 @@ void TestLegacyPersonalSpellingsStaySnapshotLocal() {
                        }) == 2);
 }
 
-void TestRowsBeyondLegacyFiftyThousandLimitAreRetained() {
-  constexpr std::size_t kRows = 50001;
+void TestContactsFitBesideTheFullOrdinaryVocabulary() {
+  constexpr std::size_t kRows = yunpin::kMaxPrivateSnapshotEntries;
   std::ostringstream snapshot;
   snapshot << "phrase\tpinyin\tsource\tuse_count\n";
   for (std::size_t index = 0; index < kRows; ++index) {
     snapshot << "synthetic-" << index << "\tyun pin\tsogou_import\t1\n";
   }
+  snapshot << "synthetic-excess\tyun pin\tsogou_import\t1\n";
+  snapshot << "synthetic-contact-at-capacity\tbo bo\tcontacts_v1\t1\n";
   std::istringstream input(snapshot.str());
-  const auto parsed = yunpin::ParsePrivateSnapshot(input);
+  auto parsed = yunpin::ParsePrivateSnapshot(input);
   assert(parsed.header_valid);
-  assert(parsed.accepted_rows == kRows);
-  assert(parsed.rejected_rows == 0);
-  assert(parsed.entries.size() == kRows);
+  assert(parsed.accepted_rows == kRows + 1);
+  assert(parsed.rejected_rows == 1);
+  yunpin::SnapshotStore store;
+  store.Replace(std::move(parsed.entries));
+  assert(store.size() == kRows + 1);
+  assert(store.Query("bobo", 2).size() == 1);
 }
 
 yunpin::PhraseEntry PinnedFixture(std::string id, std::string text,
@@ -370,8 +375,24 @@ int main() {
   TestRecencyColumnIsParsedAndRanksAFirstUseImmediately();
   TestCorrectionScoreColumnPersistsExplicitFeedback();
   TestLegacyPersonalSpellingsStaySnapshotLocal();
-  TestRowsBeyondLegacyFiftyThousandLimitAreRetained();
+  TestContactsFitBesideTheFullOrdinaryVocabulary();
   TestPinnedTextIndexTracksWholeSnapshot();
   TestAtomicReplacementDuringQueries();
+  std::istringstream input(
+      "phrase\tpinyin\tsource\tuse_count\tpinned\n"
+      "synthetic-contact\tlv jia bing\tcontacts_v1\t1\tfalse\n"
+      "synthetic-existing\tlv jia bing\tmanual\t1\tfalse\n"
+      "synthetic-other-contact\tbo bo\tcontacts_v1\t1\tfalse\n");
+  auto parsed = yunpin::ParsePrivateSnapshot(input);
+  assert(parsed.accepted_rows == 3);
+  yunpin::SnapshotStore contacts;
+  contacts.Replace(std::move(parsed.entries));
+  const auto matches = contacts.Query("lvjiabing", 2);
+  assert(matches.size() == 2 && matches[0].text == "synthetic-existing");
+  assert(matches[1].origin == yunpin::PhraseOrigin::kContact);
+  assert(contacts.Query("lvjiab", 2).size() == 1);
+  assert(contacts.Query("bo", 2).empty());
+  assert(contacts.Query("bb", 2).empty());
+  assert(contacts.Query("bobo", 2).size() == 1);
   return 0;
 }

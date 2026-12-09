@@ -272,6 +272,9 @@ func (store *Store) objectID(phrase Phrase) ([16]byte, error) {
 	if strings.TrimSpace(phrase.Text) == "" || strings.TrimSpace(phrase.Pinyin) == "" {
 		return [16]byte{}, errors.New("phrase text and Pinyin are required")
 	}
+	if phrase.Source == ContactSource || reservedContactCode(phrase.Pinyin) {
+		return [16]byte{}, errors.New("contact records can only be edited by the contact importer")
+	}
 	return protocol.OpaqueObjectID(store.idKey[:], phrase.Text, phrase.Pinyin)
 }
 

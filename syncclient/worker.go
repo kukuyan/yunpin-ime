@@ -248,6 +248,10 @@ func (worker *Worker) SyncOnce(ctx context.Context) (Result, error) {
 	return result, nil
 }
 
+// ErrRoundLimit means the completed rounds were checkpointed and a caller
+// may continue draining from the persisted cursor and outbox.
+var ErrRoundLimit = errors.New("sync did not become idle before the round limit")
+
 // SyncUntilIdle drains bounded pages and the coalescing local outbox without
 // allowing a buggy relay to trap a desktop background process forever.
 func (worker *Worker) SyncUntilIdle(ctx context.Context, maxRounds int) ([]Result, error) {
@@ -269,5 +273,5 @@ func (worker *Worker) SyncUntilIdle(ctx context.Context, maxRounds int) ([]Resul
 			return results, nil
 		}
 	}
-	return results, relayProtocolError(errors.New("sync did not become idle before the round limit"))
+	return results, relayProtocolError(ErrRoundLimit)
 }

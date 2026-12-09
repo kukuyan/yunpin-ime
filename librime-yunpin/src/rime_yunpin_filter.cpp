@@ -212,6 +212,7 @@ class YunPinCandidate : public Phrase {
         id_(std::move(id)),
         correction_score_(candidate.correction_score),
         pinned_(candidate.pinned),
+        contact_(candidate.origin == yunpin::PhraseOrigin::kContact),
         synced_learning_(candidate.synced_learning),
         use_count_(candidate.use_count),
         language_owner_(std::move(language)) {}
@@ -221,6 +222,7 @@ class YunPinCandidate : public Phrase {
     return correction_score_;
   }
   bool pinned() const noexcept { return pinned_; }
+  bool contact() const noexcept { return contact_; }
   bool synced_learning() const noexcept { return synced_learning_; }
   std::uint64_t use_count() const noexcept { return use_count_; }
 
@@ -228,6 +230,7 @@ class YunPinCandidate : public Phrase {
   std::string id_;
   std::int32_t correction_score_{0};
   bool pinned_{false};
+  bool contact_{false};
   bool synced_learning_{false};
   std::uint64_t use_count_{0};
   // Menus may outlive their filter. Phrase retains a raw language pointer.
@@ -271,6 +274,7 @@ class YunPinMergedTranslation : public Translation {
     AlignInjectedCandidatesWithUpstream();
     PromoteLearnedUpstream();
     PromoteMostRecentSelection(ranking_key);
+    PreserveExactWordAheadOfContact();
     ReserveFirstCandidateForUnpinned(is_pinned_text);
     PublishReplayComposition(replay_raw_input, replay_allowed);
     RefreshExhausted();
@@ -591,6 +595,22 @@ class YunPinMergedTranslation : public Translation {
     const SessionRankingKey upstream_key = key_for(upstream_window_.front());
     if (upstream_key > front_key && upstream_key != SessionRankingKey{}) {
       front_.insert(front_.begin(), upstream_window_.front());
+      upstream_window_.erase(upstream_window_.begin());
+    }
+  }
+
+  void PreserveExactWordAheadOfContact() {
+    if (front_.empty() || upstream_evidence_.empty() || upstream_window_.empty())
+      return;
+    const auto contact = As<YunPinCandidate>(front_.front());
+    const auto& ordinary = upstream_evidence_.front();
+    if (!contact || !contact->contact() ||
+        ordinary != upstream_window_.front() || ordinary->is_correction())
+      return;
+    const auto word = As<Phrase>(Candidate::GetGenuineCandidate(ordinary));
+    if (word && IsWordCandidateType(word->type()) && word->is_exact_match() &&
+        ordinary->start() == contact->start() && ordinary->end() == contact->end()) {
+      front_.insert(front_.begin(), ordinary);
       upstream_window_.erase(upstream_window_.begin());
     }
   }

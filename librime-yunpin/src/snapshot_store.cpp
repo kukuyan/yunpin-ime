@@ -257,6 +257,7 @@ SnapshotLoadResult ParsePrivateSnapshot(std::istream& input) {
   const PinyinSegmenter segmenter;
   std::unordered_set<std::string> ids;
   ids.reserve(kMaxPrivateSnapshotEntries);
+  std::size_t contacts = 0;
 
   while (std::getline(input, line)) {
     if (!line.empty() && line.back() == '\r') {
@@ -265,17 +266,18 @@ SnapshotLoadResult ParsePrivateSnapshot(std::istream& input) {
     if (line.empty() || line.front() == '#') {
       continue;
     }
-    if (result.entries.size() >= kMaxPrivateSnapshotEntries) {
-      ++result.rejected_rows;
-      continue;
-    }
-
     const std::vector<std::string> fields = SplitTabs(line);
     if (fields.size() != header.size() ||
         fields[0].size() > kMaxPhraseBytes || !IsSafeUtf8Text(fields[0]) ||
         fields[1].empty() ||
         fields[1].size() > kMaxPinyinBytes ||
         fields[2].size() > kMaxSourceBytes) {
+      ++result.rejected_rows;
+      continue;
+    }
+    const bool contact = fields[2] == "contacts_v1";
+    if (contact ? contacts >= kMaxContactSnapshotEntries
+                : result.entries.size() - contacts >= kMaxPrivateSnapshotEntries) {
       ++result.rejected_rows;
       continue;
     }
@@ -313,7 +315,10 @@ SnapshotLoadResult ParsePrivateSnapshot(std::istream& input) {
         (has_correction_score &&
          !ParseCorrectionScore(fields[6], &correction_score)) ||
         (has_last_used_day && source_has_last_used_day &&
-         last_used_day != source_last_used_day)) {
+         last_used_day != source_last_used_day) ||
+        (contact && (NormalizePinyin(fields[1]).size() < 2 || use_count != 1 ||
+                     last_used_day != 0 || correction_score != 0 ||
+                     (has_pinned && ParsePinned(fields[4]))))) {
       ++result.rejected_rows;
       continue;
     }
@@ -331,16 +336,19 @@ SnapshotLoadResult ParsePrivateSnapshot(std::istream& input) {
     entry.id = id;
     entry.text = fields[0];
     entry.syllables = syllables;
-    entry.origin = OriginForSource(fields[2]);
+    entry.origin = contact ? PhraseOrigin::kContact : OriginForSource(fields[2]);
     entry.use_count = use_count;
     entry.static_weight = 0;
-    entry.pinned = has_pinned && ParsePinned(fields[4]);
-    entry.learned = use_count >= kAutomaticLearningThreshold;
-    entry.private_exact_code_only = private_exact_code_only;
+    entry.pinned = !contact && has_pinned && ParsePinned(fields[4]);
+    entry.learned = !contact && use_count >= kAutomaticLearningThreshold;
+    entry.private_exact_code_only = contact || private_exact_code_only;
     entry.last_used_day = last_used_day;
     entry.synced_learning = source_has_last_used_day;
     entry.correction_score = correction_score;
     result.entries.push_back(std::move(entry));
+    if (contact) {
+      ++contacts;
+    }
     ++result.accepted_rows;
   }
   return result;
@@ -376,7 +384,14 @@ SnapshotStore::SnapshotStore()
 
 void SnapshotStore::Replace(std::vector<PhraseEntry> entries) {
   if (entries.size() > kMaxPrivateSnapshotEntries) {
-    entries.resize(kMaxPrivateSnapshotEntries);
+    std::size_t contacts = 0;
+    std::size_t ordinary = 0;
+    entries.erase(std::remove_if(entries.begin(), entries.end(),
+                                 [&](const PhraseEntry& entry) {
+      return entry.origin == PhraseOrigin::kContact
+                 ? ++contacts > kMaxContactSnapshotEntries
+                 : ++ordinary > kMaxPrivateSnapshotEntries;
+    }), entries.end());
   }
   auto replacement = std::make_shared<const Snapshot>(std::move(entries));
   std::atomic_store_explicit(&snapshot_, std::move(replacement),

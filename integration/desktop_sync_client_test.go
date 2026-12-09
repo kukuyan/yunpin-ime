@@ -258,4 +258,55 @@ func TestTwoHeadlessDesktopWorkersConvergeAndRetryLostResponse(t *testing.T) {
 	if err != nil || len(snapshotA.Phrases) != 1 || snapshotA.Phrases[0].UseCount != 2 {
 		t.Fatalf("device A did not merge device B count: snapshot=%#v err=%v", snapshotA, err)
 	}
+
+	t.Run("contact add remove and restore preserve the same manual reading", func(t *testing.T) {
+		reading := localstore.ContactReading{Text: "甲行丙", Pinyin: "jia hang bing"}
+		other := localstore.ContactReading{Text: "甲行丙", Pinyin: "jia xing bing"}
+		if err := storeB.SaveExplicit(ctx, localstore.Phrase{Text: reading.Text, Pinyin: reading.Pinyin,
+			UseCount: 7, Pinned: true}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := workerB.SyncUntilIdle(ctx, 8); err != nil {
+			t.Fatal(err)
+		}
+		check := func(wanted []localstore.ContactReading, changes localstore.ContactChanges, expectOther bool) {
+			t.Helper()
+			got, err := storeA.ReplaceContacts(ctx, wanted)
+			if err != nil || got != changes {
+				t.Fatalf("contact changes=%+v, want %+v, error=%v", got, changes, err)
+			}
+			if _, err := workerA.SyncUntilIdle(ctx, 8); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := workerB.SyncUntilIdle(ctx, 8); err != nil {
+				t.Fatal(err)
+			}
+			snapshot, err := storeB.Snapshot(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var manual, firstContact, otherContact bool
+			for _, row := range snapshot.Phrases {
+				if row.Text != reading.Text {
+					continue
+				}
+				if contact, active := localstore.ActiveContact(row); active {
+					if !row.Deleted || row.Pinned || row.UseCount != 0 {
+						t.Fatal("legacy clients would expose the contact transport record")
+					}
+					firstContact = firstContact || contact == reading
+					otherContact = otherContact || contact == other
+				} else if !row.Deleted {
+					manual = row.Pinned && row.UseCount == 7 && row.Pinyin == reading.Pinyin
+				}
+			}
+			if !manual || !firstContact || otherContact != expectOther {
+				t.Fatal("encrypted sync did not converge on the separate contact and manual readings")
+			}
+		}
+		check([]localstore.ContactReading{reading, other, reading}, localstore.ContactChanges{Active: 2, Added: 2}, true)
+		check([]localstore.ContactReading{reading, other}, localstore.ContactChanges{Active: 2}, true)
+		check([]localstore.ContactReading{reading}, localstore.ContactChanges{Active: 1, Removed: 1}, false)
+		check([]localstore.ContactReading{reading, other}, localstore.ContactChanges{Active: 2, Added: 1}, true)
+	})
 }

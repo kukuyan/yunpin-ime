@@ -52,7 +52,7 @@ paths = [
 
 FORBIDDEN_TYPES = re.compile(
     r"(^|/)("
-    r"conversations\.json|chat\.html|.*\.yunpinreplay"
+    r"yunpin_contacts\.tsv|conversations\.json|chat\.html|.*\.yunpinreplay"
     r"|.*replay.*\.(jsonl|ndjson|sqlite|sqlite3|db)(-[^/]*)?"
     r"|.*\.(scel|bin|sgpybin|sqlite|sqlite3|db|dpapi|p12|pfx|mobileprovision|pem|key)"
     r")$",

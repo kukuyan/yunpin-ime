@@ -150,6 +150,9 @@ func validatePayloadObject(payload PhrasePayload, idKey []byte) ([16]byte, error
 		!validPayloadString(payload.Source, 128) || payload.LastUsedDay < 0 {
 		return [16]byte{}, errors.New("phrase payload content is invalid")
 	}
+	if payload.Source == ContactSource && !validContactPayload(payload) {
+		return [16]byte{}, errors.New("contact payload content is invalid")
+	}
 	objectID, err := protocol.OpaqueObjectID(idKey, payload.Text, payload.Pinyin)
 	if err != nil {
 		return [16]byte{}, err

@@ -23,6 +23,8 @@ const (
 	mobileSnapshotHeader = "phrase\tpinyin\tsource\tuse_count\tpinned\n"
 	maximumSnapshotRows  = 100000
 	maximumSnapshotBytes = 64 << 20
+	keyboardSnapshotRows = 20_000
+	keyboardSnapshotSize = 4 << 20
 )
 
 type SnapshotReport struct {
@@ -38,6 +40,7 @@ type mobileSnapshotRow struct {
 	useCount    uint64
 	pinned      bool
 	lastUsedDay int64
+	contact     bool
 }
 
 func validSnapshotText(value string) bool {
@@ -69,7 +72,12 @@ func validSnapshotPinyin(value string) bool {
 func snapshotRows(snapshot localstore.Snapshot) ([]mobileSnapshotRow, error) {
 	rows := make([]mobileSnapshotRow, 0, len(snapshot.Phrases))
 	seen := make(map[string]struct{}, len(snapshot.Phrases))
+	var contacts []localstore.ContactReading
 	for _, phrase := range snapshot.Phrases {
+		if contact, active := localstore.ActiveContact(phrase); active {
+			contacts = append(contacts, contact)
+			continue
+		}
 		if phrase.Deleted {
 			continue
 		}
@@ -107,6 +115,23 @@ func snapshotRows(snapshot localstore.Snapshot) ([]mobileSnapshotRow, error) {
 	if len(rows) > maximumSnapshotRows {
 		rows = rows[:maximumSnapshotRows]
 	}
+	sort.Slice(contacts, func(left, right int) bool {
+		if contacts[left].Text != contacts[right].Text {
+			return contacts[left].Text < contacts[right].Text
+		}
+		return contacts[left].Pinyin < contacts[right].Pinyin
+	})
+	for _, contact := range contacts {
+		if len(rows) >= keyboardSnapshotRows {
+			break
+		}
+		key := protocol.CanonicalPhrase(contact.Text) + "\x00" + contact.Pinyin
+		if _, duplicate := seen[key]; duplicate {
+			continue
+		}
+		seen[key] = struct{}{}
+		rows = append(rows, mobileSnapshotRow{text: contact.Text, pinyin: contact.Pinyin, useCount: 1, contact: true})
+	}
 	return rows, nil
 }
 
@@ -118,7 +143,14 @@ func encodeMobileSnapshot(rows []mobileSnapshotRow) ([]byte, error) {
 			return nil, errors.New("mobile snapshot contains an invalid row")
 		}
 		source := "synced_learning"
-		if row.lastUsedDay > 0 {
+		if row.contact {
+			source = localstore.ContactSource
+			// Ordinary rows were ordered first. Preserve their previous
+			// usability if adding contacts would exceed the keyboard budget.
+			if output.Len()+len(row.text)+len(row.pinyin)+len(source)+10 > keyboardSnapshotSize {
+				break
+			}
+		} else if row.lastUsedDay > 0 {
 			source = fmt.Sprintf("synced_learning@%d", row.lastUsedDay)
 		}
 		fmt.Fprintf(&output, "%s\t%s\t%s\t%d\t%t\n",
@@ -134,8 +166,8 @@ func encodeMobileSnapshot(rows []mobileSnapshotRow) ([]byte, error) {
 	return contents, nil
 }
 
-func validLearningSource(value string) bool {
-	if value == "synced_learning" {
+func validSnapshotSource(value string) bool {
+	if value == "synced_learning" || value == localstore.ContactSource {
 		return true
 	}
 	const prefix = "synced_learning@"
@@ -172,7 +204,7 @@ func validateMobileSnapshot(contents []byte) error {
 		if len(fields) != 5 || !validSnapshotText(fields[0]) ||
 			!validSnapshotPinyin(fields[1]) ||
 			protocol.CanonicalPinyin(fields[1]) != fields[1] ||
-			!validLearningSource(fields[2]) {
+			!validSnapshotSource(fields[2]) {
 			return errors.New("mobile snapshot row is invalid")
 		}
 		count, countErr := strconv.ParseUint(fields[3], 10, 64)

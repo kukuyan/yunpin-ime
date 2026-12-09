@@ -16,6 +16,7 @@ namespace yunpin {
 // lossy hot/cold split while still placing a deterministic ceiling on memory
 // use and rebuild work for malformed or unexpectedly large files.
 inline constexpr std::size_t kMaxPrivateSnapshotEntries = 100000;
+inline constexpr std::size_t kMaxContactSnapshotEntries = 20000;
 
 struct SnapshotLoadResult {
   std::vector<PhraseEntry> entries;
