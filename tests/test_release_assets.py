@@ -404,6 +404,13 @@ class ReleaseAssetTests(unittest.TestCase):
             with self.assertRaises(release.VerificationError):
                 release.scan_asset(changed)
 
+    def test_scan_blocks_contact_exports_in_release_assets(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "contains-contact-export.zip"
+            write_zip(archive, {"YunPin-source/yunpin_contacts.tsv": b"# synthetic test\n"})
+            with self.assertRaises(release.VerificationError):
+                release.scan_asset(archive)
+
     def test_scan_locks_windows_synthetic_ranking_fixture_bytes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

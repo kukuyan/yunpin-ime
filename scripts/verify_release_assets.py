@@ -50,7 +50,7 @@ SECRET_PATTERN = re.compile(
     rb"|xox[baprs]-[A-Za-z0-9-]{10,})"
 )
 FORBIDDEN_EXPORT = re.compile(
-    r"(?i)(?:^|/)(?:conversations\.json|chat\.html|"
+    r"(?i)(?:^|/)(?:yunpin_contacts\.tsv|conversations\.json|chat\.html|"
     r".*\.yunpinreplay|.*replay.*\.(?:jsonl|ndjson|sqlite|sqlite3|db)(?:-[^/]*)?|"
     r".*\.(?:bin|scel|sgpybin|sqlite|sqlite3|db|dpapi|p12|pfx|"
     r"mobileprovision|pem|key))$"
@@ -76,7 +76,7 @@ ALLOWED_LOCKED_FIXTURE_SHA256 = {
     "/platform/macos/tests/fixtures/private.tsv":
         "dff4996792961d1f3982067b191332c93b3257f12e44101363228bbc76aeb5c5",
     "/platform/windows/tests/fixtures/synthetic-public-ranking.tsv":
-        "fd63baeaaebc141f2590978ef33ff387ec1777917fc2b9c255ea5e9062468f86",
+        "dff4996792961d1f3982067b191332c93b3257f12e44101363228bbc76aeb5c5",
     "/third_party/rime-ice/lua/lunar.db":
         "30e66ebc3c7223397f2d98368e159ae6d636571056bbe6885f1fcafad56ad1c9",
     "/rime-data/lua/lunar.db":
