@@ -15,6 +15,10 @@
 - Pinned, demoted, learned-once, learned-twice, imported, public, base, and tombstoned candidates.
 - At most two personal entries among the first eight.
 - Synthetic long-phrase fixtures rank in the top three for eligible prefixes and first for complete Pinyin.
+- In the merged candidate menu, a pinned phrase follows an available unpinned,
+  non-correction candidate, including after session learning; it remains usable
+  when no such candidate exists. For a synthetic pinned long phrase beginning
+  with `shu ju`, `shuju` must present `数据` first and the pinned phrase second.
 - 100,000 synthetic personal phrases, warm P95 no more than 20 ms.
 
 ## Experimental automatic Pinyin correction
